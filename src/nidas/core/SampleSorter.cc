@@ -320,7 +320,6 @@ int SampleSorter::run() throw(n_u::Exception)
             }
         }
 
-        agedsamples.clear();
         getNextSamples(agedsamples, _doFlush);
         if (agedsamples.empty())
         {
@@ -375,6 +374,8 @@ int SampleSorter::run() throw(n_u::Exception)
             }
             _source.distribute(s);
         }
+        // clear out the handled samples before getting more
+        agedsamples.clear();
         heapDecrement(ssum);
 
         _sampleSetCond.lock();
