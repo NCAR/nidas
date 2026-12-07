@@ -495,6 +495,9 @@ NidasApp(const std::string& name) :
    "switching to daemon mode and running in the background.  Log messages\n"
    "are written to standard error instead of syslog.  Any logging\n"
    "configuration on the command line will replace the default debug scheme."),
+  LockMemory
+  ("--mlock", "",
+   "Lock the process memory to prevent it from being swapped out."),
   ConfigsArg("-c,--configs"),
   DatasetName
   ("-S,--dataset", "<datasetname>",
@@ -1345,29 +1348,31 @@ setupDaemon()
 }
 
 
-
 void
 NidasApp::
 lockMemory()
 {
-#ifdef DO_MLOCKALL
+  if (! LockMemory.asBool()) {
+    DLOG(("Memory locking not enabled."));
+    return;
+  }
+#ifdef CAP_IPC_LOCK
   try {
     n_u::Process::addEffectiveCapability(CAP_IPC_LOCK);
   }
   catch (const n_u::Exception& e) {
     WLOG(("%s: %s. Cannot add CAP_IPC_LOCK capability, "
-	  "memory locking is not possible", _argv0, e.what()));
+          "memory locking is not possible", _argv0, e.what()));
   }
+#else
+  WLOG(("Cannot add CAP_IPC_LOCK capability: not defined."));
+#endif
   ILOG(("Locking memory: mlockall(MCL_CURRENT | MCL_FUTURE)"));
   if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0) {
     n_u::IOException e(_argv0, "mlockall", errno);
     WLOG(("%s", e.what()));
   }
-#else
-  DLOG(("Locking memory: not compiled."));
-#endif
 }
-
 
 
 void

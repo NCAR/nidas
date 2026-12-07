@@ -215,6 +215,7 @@ int DSMEngine::parseRunstring(int argc, char** argv)
                          _app.Username | _app.Hostname |
                          _app.DebugDaemon | _app.PidFile |
                          ExternalControl | DisableAutoConfig |
+                         _app.LockMemory |
                          _app.loggingArgs() | _app.Version);
 
     ArgVector args = _app.parseArgs(argc, argv);
