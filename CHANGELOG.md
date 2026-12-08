@@ -41,12 +41,29 @@ looks for a response according to the single sensor specified for the port.
 
 ## [1.4.5] - Pending
 
+Fix thread priorities to improve the responsiveness of the input handling
+thread and avoid hardware buffer overruns.  On Raspberry Pi Debian, kernel IRQ
+threads run in the real-time scheduler with priority 50.  That was the same
+priority as the NIDAS `SensorHandler` thread, so the input thread was
+competing with the IRQ threads.  Worse, the input thread starts the
+`SensorOpener` thread, so that thread was inheriting the same priority as
+`SensorHandler`, even though sensor opening could block and be slow and
+certainly did not need special priority. The fix sets the input thread to
+priority 45, so hardware IRQ buffers always get priority, and it sets the
+opener thread back to non-real-time priority.
+
+The new `--mlock` argument to `dsm` attempts to lock process memory to avoid
+swap delays.  It first adds the `cap_ipc_lock` capability, but that has to be
+added to the `dsm` executable separately, such as by setting it on the `dsm`
+file or adding it in a `systemd` unit, since it is not added to the `dsm`
+process in typical NIDAS installs.  The code has been there but not used in a
+long time, so the argument has been added to enable the code to be tested in
+deployments.
+
 The `dsm` process now uses buffering between the `SensorHandler` thread and
 the DSM outputs, in an attempt to keep DSM outputs from blocking sensor data
-acquisition.
-
-Specifically, the `SampleSorter` class has been refactored to replace the
-`SampleBuffer` class, so `SamplePipeline` now only instantiates a
+acquisition.  Specifically, the `SampleSorter` class has been refactored to
+replace the `SampleBuffer` class, so `SamplePipeline` now only instantiates a
 `SampleSorter`.  In real-time mode without sorting, as setup by `DSMEngine`,
 `SampleSorter` will buffer samples in a FIFO and distribute them to clients in
 a separate thread, to avoid blocking the `SensorHandler` thread.  For
