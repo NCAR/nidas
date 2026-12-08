@@ -47,6 +47,7 @@ EOF
 }
 
 arch=""
+dryrun=0
 source=""
 target=""
 
@@ -70,6 +71,7 @@ while true; do
             ;;
 	-n )
 	    opts="$opts -n"
+	    dryrun=1
 	    shift
 	    ;;
 	-P )
@@ -141,6 +143,61 @@ if [ -d "$source/lib64" ]; then
     sourcelib="$source/lib64"
 fi
 
+prefix=${target##*:}
+remote_host=${target%%:*}
+
+# The installed NIDAS binaries have file capabilities (set below), so the
+# dynamic loader runs them in secure-execution mode and ignores
+# LD_LIBRARY_PATH.  For any prefix other than the default /opt/nidas, embed
+# the target's library directory as an RPATH in the executables and NIDAS
+# libraries, otherwise they load the libraries of the system /opt/nidas
+# install.  DT_RPATH (--force-rpath) is used instead of DT_RUNPATH so it
+# also applies to indirect dependencies and to dlopen() of libnidas_dynld.
+# For /opt/nidas, any RPATH left from an earlier sync to another prefix is
+# removed.  The files are patched in the local source tree before the
+# rsync, and only when their RPATH needs to change, so that unchanged files
+# are not copied again.  This must happen before setcap on the remote host,
+# since replacing a file clears its capabilities.
+libdir="${prefix}/lib${archlib:+/$archlib}"
+rpath=""
+[ "$prefix" != "/opt/nidas" ] && rpath="$libdir"
+
+function set_rpaths()
+{
+    if ! command -v patchelf >/dev/null; then
+        if [ -z "$rpath" ]; then
+            echo "Warning: patchelf is not installed, cannot check for"
+            echo "RPATHs in $source from an earlier sync to another prefix."
+            return
+        fi
+        echo "patchelf is not installed, it is needed to set the RPATH"
+        echo "of the NIDAS executables and libraries to $rpath."
+        exit 1
+    fi
+    echo "Setting RPATH='$rpath' in NIDAS binaries and libraries in $source"
+    local f current
+    while IFS= read -r -d '' f; do
+        # only patch dynamically-linked ELF files, skip scripts
+        if ! patchelf --print-interpreter "$f" >/dev/null 2>&1 &&
+           [[ "$f" != *.so* ]]; then
+            continue
+        fi
+        current=$(patchelf --print-rpath "$f") || exit 1
+        [ "$current" == "$rpath" ] && continue
+        if [ -n "$rpath" ]; then
+            patchelf --force-rpath --set-rpath "$rpath" "$f" || exit 1
+        else
+            patchelf --remove-rpath "$f" || exit 1
+        fi
+        echo "$f: RPATH '$current' -> '$rpath'"
+    done < <(find "$source/bin" "$sourcelib" -maxdepth 1 -type f \
+                  \( -path "$source/bin/*" -o -name 'libnidas*.so*' \) -print0)
+}
+
+if [ $dryrun -eq 0 ]; then
+    set_rpaths
+fi
+
 echo "Now running rsync ops..."
 set -x
 # Need to rsync to top-level target first, in case it does not exist yet,
@@ -151,8 +208,6 @@ rsync $opts "$source/bin" "$source/firmware" "$source/include" "$source/share" "
 rsync $opts --exclude="**" "$sourcelib/" "$target/lib"
 rsync $opts "$sourcelib/" "$target/lib/$archlib"
 
-prefix=${target##*:}
-remote_host=${target%%:*}
 echo "Setting capabilities for NIDAS binaries in $prefix/bin"
 echo "on remote host: $remote_host"
 ssh "$remote_host" "/bin/bash -s -x" <<EOF
