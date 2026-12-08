@@ -488,6 +488,11 @@ int SensorHandler::run() throw(n_u::Exception)
     _notifyPipe = new NotifyPipe(this);
 #endif
 
+    // This thread is likely running at a real-time FIFO priority, which a
+    // new thread inherits by default.  Opening sensors is not time-critical
+    // and can block or loop on slow sensors, so run the opener at normal
+    // (SCHED_OTHER) priority so it cannot compete with the input loop.
+    _opener.setNonRealTimePriority();
     _opener.start();
 
     delete _rserial;

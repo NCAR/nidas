@@ -808,7 +808,7 @@ void DSMEngine::openSensors() throw(n_u::IOException)
     _selector = new SensorHandler(_dsmConfig->getRemoteSerialSocketPort());
 
     n_u::Logger::getInstance()->log(LOG_INFO,"DSMEngine: setting RT priority");
-    _selector->setRealTimeFIFOPriority(50);
+    _selector->setRealTimeFIFOPriority(45);
 
     _pipeline = new SamplePipeline();
     _pipeline->setRealTime(true);

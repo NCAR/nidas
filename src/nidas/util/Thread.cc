@@ -653,6 +653,9 @@ void Thread::setThreadSchedulerNolock(enum SchedPolicy policy,int val) throw(Exc
         if (status)
             throw Exception(getName(),
                     string("pthread_attr_setinheritsched: ") + Exception::errnoToString(status));
+        // this can be significant to reliable operation, so make it a notice.
+        NLOG(("") << "Thread " << getName() << "(" << _id
+             << "): scheduler policy " << policy << " and priority " << val);
     }
 }
 
