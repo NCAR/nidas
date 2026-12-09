@@ -656,6 +656,7 @@ public:
     NidasAppArg Username;
     NidasAppArg Hostname;
     NidasAppArg DebugDaemon;
+    NidasAppArg LockMemory;
     NidasAppArg ConfigsArg;
     NidasAppArg DatasetName;
 

@@ -39,6 +39,57 @@ configuration.
 This does not yet include identifying the kind of sensor attached.  NIDAS only
 looks for a response according to the single sensor specified for the port.
 
+## [1.4.5] - Pending
+
+Thread priorities have been changed to improve the responsiveness of the input
+handling thread, and the changes have been observed to reduce hardware buffer
+overruns on the USB serial card in the Raspberry Pi 3B+ DSM.  With the
+_PREEMPT_ kernel (not _PREEMPT\_RT_), there are two kernel IRQ threads running
+in the real-time scheduler with priority 50: one related to the SD host
+controller interface `mmc0` and one related to the USB ethernet device.  The
+NIDAS `SensorHandler` thread ran at that same priority, so the input thread
+was competing with the IRQ threads.  Worse, because the input thread starts
+the `SensorOpener` thread, that thread was inheriting the same priority as
+`SensorHandler`, even though sensor opening could block and be slow and
+certainly did not need special priority.  The change sets the input thread
+priority to 45, so kernel IRQ threads always take priority, and it sets the
+opener thread back to non-real-time priority.
+
+The significant difference which seems to help the hardware buffer overruns
+may be the combination of both recent changes: separating the outputs into a
+different thread, and separating (and lowering) the input and open thread
+priorities.  Before that, the outputs were not only running within the input
+thread, they were also running at the high input thread priority, presumably
+increasing the chance that CPU usage by an output could delay not only the
+input thread but also the high priority irq threads.  However, this is not a
+complete explanation for the hardware buffer overruns.  The USB polling which
+reads data from the hardware buffers should happen in the kernel interrupt
+context and preempt even the threads running at priority 50.  So the
+connection between changing the `dsm` threading and improving hardware buffer
+overruns is unclear.
+
+A `NOTICE` log message is now written when a thread's priority is changed,
+reporting the name of the thread and the new priority.
+
+The new `--mlock` argument to `dsm` attempts to lock process memory to avoid
+swap delays.  It first adds the `cap_ipc_lock` capability, but that has to be
+added to the `dsm` executable separately, such as by setting it on the `dsm`
+file or adding it in a `systemd` unit, since it is not added to the `dsm`
+process in typical NIDAS installs.  The code has been there but not used in a
+long time, so the argument has been added to enable the code to be tested in
+deployments.
+
+The `dsm` process now uses buffering between the `SensorHandler` thread and
+the DSM outputs, in an attempt to keep DSM outputs from blocking sensor data
+acquisition.  Specifically, the `SampleSorter` class has been refactored to
+replace the `SampleBuffer` class, so `SamplePipeline` now only instantiates a
+`SampleSorter`.  In real-time mode without sorting, as setup by `DSMEngine`,
+`SampleSorter` will buffer samples in a FIFO and distribute them to clients in
+a separate thread, to avoid blocking the `SensorHandler` thread.  For
+applications which rely on the synchronized behavior of `SampleBuffer`,
+`SampleSorter` runs synchronized, without threading or buffering, when not in
+real-time mode and not sorting.
+
 ## [1.4.4] - 2026-10-15
 
 The `MessageStreamScanner` default buffer size has been increased from 2048 to
@@ -144,6 +195,7 @@ to `v1.2-1721-g1ebc8bcd4`.
 
 <!-- Versions -->
 [buster]: https://github.com/ncareol/nidas/tree/buster
+[1.4.5]: https://github.com/ncareol/nidas/compare/v1.4.4...buster
 [1.4.4]: https://github.com/ncareol/nidas/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/ncareol/nidas/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/ncareol/nidas/compare/v1.4.1...v1.4.2
