@@ -39,7 +39,7 @@ configuration.
 This does not yet include identifying the kind of sensor attached.  NIDAS only
 looks for a response according to the single sensor specified for the port.
 
-## [1.4.5] - Pending
+## [1.4.5] - 2026-12-09
 
 Thread priorities have been changed to improve the responsiveness of the input
 handling thread, and the changes have been observed to reduce hardware buffer
@@ -195,7 +195,7 @@ to `v1.2-1721-g1ebc8bcd4`.
 
 <!-- Versions -->
 [buster]: https://github.com/ncareol/nidas/tree/buster
-[1.4.5]: https://github.com/ncareol/nidas/compare/v1.4.4...buster
+[1.4.5]: https://github.com/ncareol/nidas/compare/v1.4.4...v1.4.5
 [1.4.4]: https://github.com/ncareol/nidas/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/ncareol/nidas/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/ncareol/nidas/compare/v1.4.1...v1.4.2
